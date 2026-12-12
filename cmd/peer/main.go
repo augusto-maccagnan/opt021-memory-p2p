@@ -16,19 +16,28 @@ import (
 	"strings"
 
 	"memory-p2p/internal/network"
+	"memory-p2p/internal/web"
 )
 
 // Função principal do Peer. Recebe os parâmetros de linha de comando para configuração
 func main() {
 	name := flag.String("name", "Jogador", "Nome do jogador")
+	ip := flag.String("ip", "127.0.0.1", "IP desta máquina (use o IP da rede local para jogar em máquinas diferentes)")
 	port := flag.String("port", "9000", "Porta TCP local")
+	webPort := flag.String("web", "8080", "Porta da interface web")
 	hostAddr := flag.String("host", "", "Endereço do Super-Peer (ex: localhost:9000). Vazio = criar sala como Host")
 	flag.Parse()
 
 	isHost := *hostAddr == ""
-	id := fmt.Sprintf("%s-%s", *name, *port)
-	localAddr := "127.0.0.1:" + *port
+	localAddr := *ip + ":" + *port
+	id := fmt.Sprintf("%s-%s", *name, localAddr)
 	peer := network.NewPeer(id, *name, localAddr, isHost)
+
+	// Liga o peer com a interface web
+	webServer := web.NewServer(peer)
+	peer.OnState = webServer.SendState
+	peer.OnError = webServer.SendError
+	webServer.Start(*webPort)
 
 	// Todos os peers escutam TCP para poderem virar Host em caso de falha
 	if err := peer.StartServer(); err != nil {
@@ -37,6 +46,7 @@ func main() {
 
 	if isHost {
 		fmt.Println("Sala criada como HOST! Comandos: start | flip <indice> | quit")
+		peer.ShowState()
 	} else {
 		if err := peer.ConnectToHost(*hostAddr); err != nil {
 			panic(err)
