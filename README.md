@@ -7,7 +7,7 @@ Trabalho da disciplina de Sistemas Distribuídos (UTFPR - Campo Mourão).
 ## Equipe
 
 - Augusto Maccagnna Mendes
-- _(nome do segundo integrante)_
+- Victórya Carolina Guimarães da Luz
 
 ## Tecnologias
 
