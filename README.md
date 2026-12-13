@@ -2,12 +2,26 @@
 
 Trabalho da disciplina de Sistemas Distribuídos (UTFPR - Campo Mourão).
 
-É um jogo da memória para um grupo de jogadores. Um jogador cria a sala e vira o **Host**, e os outros entram nela. Se o Host cair no meio da partida, os jogadores que sobraram elegem um novo Host e o jogo continua de onde parou.
+## Ideia
+
+Este trabalho é um jogo da memória para um grupo de jogadores pela rede. 
+- Um jogador cria a sala e vira o **Host**, e os outros entram nela;
+- Se o Host cair no meio da partida, os jogadores que sobraram elegem um novo Host e o jogo continua de onde parou;
+- Quem acerta o par ganha 1 ponto e pode jogar novamente;
+- Quem erra passa a vez.
 
 ## Equipe
 
 - Augusto Maccagnna Mendes
 - Victórya Carolina Guimarães da Luz
+
+## Relação com conteúdos da Disciplina
+
+- Comunicação entre processos
+  - Uso de sockets (TPC/UDP)
+- Tolerância à falhas
+  - Replicação de estado
+  - Eleição de novo host
 
 ## Tecnologias
 
