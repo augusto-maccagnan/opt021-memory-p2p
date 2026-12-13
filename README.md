@@ -21,11 +21,7 @@ Trabalho da disciplina de Sistemas Distribuídos (UTFPR - Campo Mourão).
 
 Todos os jogadores rodam o mesmo programa (peer). Um deles faz o papel de Host (também chamado de Super-Peer no código): ele valida as jogadas, controla a vez e envia o estado do jogo para os outros.
 
-```
- navegador            navegador            navegador
-     | WebSocket          | WebSocket          | WebSocket
-  Peer B  ---- TCP ---- Peer A (Host) ---- TCP ---- Peer C
-```
+![Arquitetura: cada navegador fala com o peer da própria máquina por WebSocket, e os peers falam com o Host por TCP](docs/arquitetura.svg)
 
 - Cada peer guarda uma cópia completa do estado (cartas, pontos, vez e lista de jogadores). Por isso qualquer um pode virar Host.
 - Todos os peers já ficam escutando em uma porta TCP, mesmo sem ser Host. A porta é escolhida pelo sistema.
