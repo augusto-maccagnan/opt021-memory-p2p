@@ -16,6 +16,14 @@ func (p *Peer) StartServer() error {
 	if err != nil {
 		return err
 	}
+
+	p.mu.Lock()
+	p.TCPAddr = ln.Addr().String()
+	if p.IsHost && p.state != nil && len(p.state.Players) > 0 {
+		p.state.Players[0].TCPAddr = p.TCPAddr
+	}
+	p.mu.Unlock()
+
 	fmt.Printf("[REDE] Escutando TCP em %s...\n", p.TCPAddr)
 
 	go func() {

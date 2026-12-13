@@ -8,12 +8,34 @@
 </head>
 <body>
   <h1>Jogo da Memória P2P</h1>
-  <p id="evento">Conectando...</p>
-  <p id="vez"></p>
-  <button id="iniciar" hidden>Iniciar partida</button>
-  <div id="tabuleiro"></div>
-  <h2>Jogadores</h2>
-  <ul id="jogadores"></ul>
+
+  <div id="inicio">
+    <input id="nome" type="text" placeholder="Seu nome" value="Jogador">
+    <div class="acoes">
+      <button id="criar">Criar sala</button>
+      <button id="buscar">Buscar salas</button>
+    </div>
+
+    <h2>Salas na rede local</h2>
+    <ul id="salas">
+      <li>Clique em "Buscar salas" para procurar na LAN.</li>
+    </ul>
+
+    <div class="acoes">
+      <input id="endereco-manual" type="text" placeholder="IP:Porta manual">
+      <button id="entrar-manual">Entrar</button>
+    </div>
+  </div>
+
+  <div id="jogo" hidden>
+    <p id="evento">Conectando...</p>
+    <p id="vez"></p>
+    <button id="iniciar" hidden>Iniciar partida</button>
+    <div id="tabuleiro"></div>
+    <h2>Jogadores</h2>
+    <ul id="jogadores"></ul>
+  </div>
+
   <p id="erro"></p>
   <script src="app.js"></script>
 </body>

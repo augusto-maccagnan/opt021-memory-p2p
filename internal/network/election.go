@@ -30,6 +30,7 @@ func (p *Peer) handleHostFailure() {
 		p.mu.Unlock()
 
 		fmt.Printf("[ELEIÇÃO] Você (%s) foi eleito o novo Host!\n", p.Name)
+		p.StartDiscoveryResponder()
 		p.broadcastState()
 		go p.removeMissingPlayers()
 		return

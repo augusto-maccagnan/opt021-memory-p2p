@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/gorilla/websocket"
 
@@ -11,47 +12,50 @@ import (
 	"memory-p2p/internal/network"
 )
 
-// Command é o que o navegador envia para o peer.
+// Command é o que o navegador envia para o servidor local.
 type Command struct {
-	Action string `json:"action"` // "start" ou "flip"
-	Index  int    `json:"index"`
+	Action   string `json:"action"` // "scan", "create", "join", "start", "flip"
+	Name     string `json:"name,omitempty"`
+	HostAddr string `json:"host_addr,omitempty"`
+	Index    int    `json:"index,omitempty"`
 }
 
-// Update é o que o peer envia para o navegador.
+// Update é o que o servidor local envia para o navegador.
 type Update struct {
-	MyID  string      `json:"my_id"`
-	State *game.State `json:"state,omitempty"`
-	Error string      `json:"error,omitempty"`
+	MyID  string              `json:"my_id,omitempty"`
+	State *game.State         `json:"state,omitempty"`
+	Rooms *[]network.RoomInfo `json:"rooms,omitempty"`
+	Error string              `json:"error,omitempty"`
 }
 
 // Server liga a página HTML (por WebSocket) com o peer local.
 type Server struct {
-	peer     *network.Peer
 	upgrader websocket.Upgrader
 
 	mu    sync.Mutex
+	peer  *network.Peer
 	conns map[*websocket.Conn]bool
-	last  *Update // Último estado, enviado quando a página é aberta
+	last  *Update
 }
 
-func NewServer(peer *network.Peer) *Server {
-	return &Server{peer: peer, conns: make(map[*websocket.Conn]bool)}
+func NewServer() *Server {
+	return &Server{
+		conns: make(map[*websocket.Conn]bool),
+		upgrader: websocket.Upgrader{
+			CheckOrigin: func(r *http.Request) bool { return true },
+		},
+	}
 }
 
 // Start serve os arquivos da pasta web e o WebSocket em /ws.
-func (s *Server) Start(port string) {
+func (s *Server) Start(port string) error {
 	http.Handle("/", http.FileServer(http.Dir("web")))
 	http.HandleFunc("/ws", s.handleWS)
 
 	fmt.Printf("[WEB] Abra no navegador: http://localhost:%s\n", port)
-	go func() {
-		if err := http.ListenAndServe("127.0.0.1:"+port, nil); err != nil {
-			fmt.Println("[WEB] Erro ao iniciar a interface web:", err)
-		}
-	}()
+	return http.ListenAndServe("127.0.0.1:"+port, nil)
 }
 
-// handleWS recebe os comandos do navegador e repassa para o peer.
 func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	conn, err := s.upgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -74,12 +78,92 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			s.mu.Unlock()
 			return
 		}
+
 		switch cmd.Action {
+		case "scan":
+			go func() {
+				rooms := network.ScanRooms(1500 * time.Millisecond)
+				s.mu.Lock()
+				_ = conn.WriteJSON(&Update{Rooms: &rooms})
+				s.mu.Unlock()
+			}()
+
+		case "create":
+			s.createRoom(cmd.Name)
+
+		case "join":
+			s.joinRoom(cmd.Name, cmd.HostAddr)
+
 		case "start":
-			s.peer.StartGame()
+			if p := s.getPeer(); p != nil {
+				p.StartGame()
+			}
+
 		case "flip":
-			s.peer.SendFlip(cmd.Index)
+			if p := s.getPeer(); p != nil {
+				p.SendFlip(cmd.Index)
+			}
 		}
+	}
+}
+
+func (s *Server) getPeer() *network.Peer {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.peer
+}
+
+func (s *Server) createRoom(name string) {
+	if name == "" {
+		name = "Host"
+	}
+	lanIP := network.GetLocalLANIP()
+	id := fmt.Sprintf("%s-%d", name, time.Now().UnixNano()%10000)
+	p := network.NewPeer(id, name, lanIP+":0", true)
+	p.OnState = s.SendState
+	p.OnError = s.SendError
+
+	if err := p.StartServer(); err != nil {
+		s.SendError("Erro ao iniciar servidor TCP: " + err.Error())
+		return
+	}
+	p.StartDiscoveryResponder()
+
+	s.mu.Lock()
+	s.peer = p
+	s.mu.Unlock()
+
+	p.ShowState()
+}
+
+func (s *Server) joinRoom(name, hostAddr string) {
+	if name == "" {
+		name = "Jogador"
+	}
+	if hostAddr == "" {
+		s.SendError("Informe o endereço da sala.")
+		return
+	}
+	lanIP := network.GetLocalLANIP()
+	id := fmt.Sprintf("%s-%d", name, time.Now().UnixNano()%10000)
+	p := network.NewPeer(id, name, lanIP+":0", false)
+	p.OnState = s.SendState
+	p.OnError = s.SendError
+
+	if err := p.StartServer(); err != nil {
+		s.SendError("Erro ao iniciar porta TCP local: " + err.Error())
+		return
+	}
+
+	s.mu.Lock()
+	s.peer = p
+	s.mu.Unlock()
+
+	if err := p.ConnectToHost(hostAddr); err != nil {
+		s.mu.Lock()
+		s.peer = nil
+		s.mu.Unlock()
+		s.SendError("Não foi possível conectar em " + hostAddr + ": " + err.Error())
 	}
 }
 
@@ -93,11 +177,13 @@ func (s *Server) SendState(st game.State) {
 		}
 	}
 	st.Cards = cards
-	// Copia também os jogadores, porque o estado do peer continua mudando
 	st.Players = append([]game.Player{}, st.Players...)
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.peer == nil {
+		return
+	}
 	s.last = &Update{MyID: s.peer.ID, State: &st}
 	s.send(s.last)
 }
@@ -106,10 +192,13 @@ func (s *Server) SendState(st game.State) {
 func (s *Server) SendError(text string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.send(&Update{MyID: s.peer.ID, Error: text})
+	myID := ""
+	if s.peer != nil {
+		myID = s.peer.ID
+	}
+	s.send(&Update{MyID: myID, Error: text})
 }
 
-// send envia para todas as abas abertas. Deve ser chamada com o mutex travado.
 func (s *Server) send(u *Update) {
 	for conn := range s.conns {
 		_ = conn.WriteJSON(u)

@@ -49,3 +49,19 @@ body {
 #erro {
   color: #b00020;
 }
+
+.acoes {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin: 10px 0;
+}
+
+#salas {
+  list-style: none;
+  padding: 0;
+}
+
+.sala {
+  margin: 6px 0;
+}
