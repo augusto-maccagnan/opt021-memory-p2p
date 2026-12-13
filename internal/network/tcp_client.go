@@ -51,6 +51,12 @@ func (p *Peer) listenHost(conn net.Conn) {
 	for {
 		var msg protocol.Message
 		if err := dec.Decode(&msg); err != nil {
+			p.mu.Lock()
+			closed := p.closed
+			p.mu.Unlock()
+			if closed {
+				return
+			}
 			fmt.Println("\n[FALHA] Conexão com o Host perdida!")
 			p.handleHostFailure()
 			return

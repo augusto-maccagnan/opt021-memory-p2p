@@ -25,6 +25,7 @@ type Update struct {
 	MyID  string              `json:"my_id,omitempty"`
 	State *game.State         `json:"state,omitempty"`
 	Rooms *[]network.RoomInfo `json:"rooms,omitempty"`
+	Left  bool                `json:"left,omitempty"`
 	Error string              `json:"error,omitempty"`
 }
 
@@ -38,6 +39,7 @@ type Server struct {
 	last  *Update
 }
 
+// NewServer cria um novo servidor WebSocket.
 func NewServer() *Server {
 	return &Server{
 		conns: make(map[*websocket.Conn]bool),
@@ -56,6 +58,7 @@ func (s *Server) Start(port string) error {
 	return http.ListenAndServe("127.0.0.1:"+port, nil)
 }
 
+// handleWS trata a conexão WebSocket com a página HTML.
 func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	conn, err := s.upgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -98,7 +101,8 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			if p := s.getPeer(); p != nil {
 				p.StartGame()
 			}
-
+		case "leave":
+			s.leaveRoom()
 		case "flip":
 			if p := s.getPeer(); p != nil {
 				p.SendFlip(cmd.Index)
@@ -107,12 +111,14 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// getPeer retorna o peer local, se houver.
 func (s *Server) getPeer() *network.Peer {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.peer
 }
 
+// createRoom cria um Super-Peer local e envia o estado inicial para a página.
 func (s *Server) createRoom(name string) {
 	if name == "" {
 		name = "Host"
@@ -136,6 +142,7 @@ func (s *Server) createRoom(name string) {
 	p.ShowState()
 }
 
+// joinRoom conecta o peer local a um Super-Peer existente e envia o estado inicial para a página.
 func (s *Server) joinRoom(name, hostAddr string) {
 	if name == "" {
 		name = "Jogador"
@@ -199,8 +206,26 @@ func (s *Server) SendError(text string) {
 	s.send(&Update{MyID: myID, Error: text})
 }
 
+// send envia a mensagem para todos os clientes conectados.
 func (s *Server) send(u *Update) {
 	for conn := range s.conns {
 		_ = conn.WriteJSON(u)
 	}
+}
+
+// leaveRoom fecha a conexão com o peer local e envia um update para a página.
+func (s *Server) leaveRoom() {
+	s.mu.Lock()
+	p := s.peer
+	s.peer = nil
+	s.last = nil
+	s.mu.Unlock()
+
+	if p != nil {
+		p.Close()
+	}
+
+	s.mu.Lock()
+	s.send(&Update{Left: true})
+	s.mu.Unlock()
 }

@@ -30,6 +30,12 @@ func (p *Peer) StartServer() error {
 		for {
 			conn, err := ln.Accept()
 			if err != nil {
+				p.mu.Lock()
+				closed := p.closed
+				p.mu.Unlock()
+				if closed {
+					return
+				}
 				continue
 			}
 			go p.handleClientConn(conn)
@@ -134,7 +140,7 @@ func (p *Peer) sendError(targetID, text string) {
 func (p *Peer) removePlayer(peerID string) {
 	p.mu.Lock()
 	delete(p.clients, peerID)
-	if !p.IsHost {
+	if !p.IsHost || p.closed {
 		p.mu.Unlock()
 		return
 	}

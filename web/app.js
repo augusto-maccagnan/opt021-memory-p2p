@@ -12,6 +12,7 @@ const iniciar = document.getElementById("iniciar");
 const tabuleiro = document.getElementById("tabuleiro");
 const jogadores = document.getElementById("jogadores");
 const erro = document.getElementById("erro");
+const sair = document.getElementById("sair");
 
 document.getElementById("criar").onclick = function () {
   erro.textContent = "";
@@ -37,8 +38,20 @@ iniciar.onclick = function () {
   ws.send(JSON.stringify({ action: "start" }));
 };
 
+sair.onclick = function () {
+  ws.send(JSON.stringify({ action: "leave" }));
+};
+
 ws.onmessage = function (e) {
   const msg = JSON.parse(e.data);
+  if (msg.left) {
+    erro.textContent = "";
+    tabuleiro.innerHTML = "";
+    jogadores.innerHTML = "";
+    jogo.hidden = true;
+    inicio.hidden = false;
+    return;
+  }
   if (msg.error) {
     erro.textContent = msg.error;
     return;

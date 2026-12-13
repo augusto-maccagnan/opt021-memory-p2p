@@ -55,12 +55,14 @@ func GetLocalLANIP() string {
 // StartDiscoveryResponder faz o Host escutar broadcasts UDP na porta 9999
 // e responder com os dados da sala.
 func (p *Peer) StartDiscoveryResponder() {
-	// addr := &net.UDPAddr{IP: net.IPv4zero, Port: DiscoveryPort}
 	conn, err := net.ListenUDP("udp4", &net.UDPAddr{Port: DiscoveryPort})
 	if err != nil {
 		fmt.Printf("[REDE] Aviso: descoberta UDP indisponível na porta %d: %v\n", DiscoveryPort, err)
 		return
 	}
+	p.mu.Lock()
+	p.discoveryConn = conn
+	p.mu.Unlock()
 
 	fmt.Println("[REDE] Descoberta UDP ativa em", conn.LocalAddr().String())
 

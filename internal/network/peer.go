@@ -19,11 +19,14 @@ type Peer struct {
 	OnState func(st game.State)
 	OnError func(text string)
 
-	mu        sync.Mutex
-	state     *game.State
-	hostConn  net.Conn            // Usado se for Peer comum
-	clients   map[string]net.Conn // Usado se for Super-Peer
-	resolving bool                // Bloqueia jogadas durante o delay de 2s ao errar um par
+	mu            sync.Mutex
+	state         *game.State
+	ln            net.Listener        // Servidor TCP local
+	discoveryConn *net.UDPConn        // Socket UDP de descoberta (Host)
+	hostConn      net.Conn            // Usado se for Peer comum
+	clients       map[string]net.Conn // Usado se for Super-Peer
+	resolving     bool                // Bloqueia jogadas durante o delay de 2s ao errar um par
+	closed        bool                // Indica saída voluntária da sala
 }
 
 // NewPeer cria uma nova instância de Peer, inicializando o estado do jogo se for Host.
@@ -131,6 +134,10 @@ func (p *Peer) finishWrongPair(playerID string) {
 	time.Sleep(2 * time.Second)
 
 	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		return
+	}
 	p.state.UnflipQueue()
 	// Se o jogador saiu durante a espera, a vez já passou para o próximo
 	if p.state.CurrentTurnPlayerID() == playerID {
@@ -140,4 +147,33 @@ func (p *Peer) finishWrongPair(playerID string) {
 	p.resolving = false
 	p.mu.Unlock()
 	p.broadcastState()
+}
+
+// Close encerra as conexões TCP/UDP do peer para sair da sala de forma limpa.
+func (p *Peer) Close() {
+	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		return
+	}
+	p.closed = true
+	ln := p.ln
+	hostConn := p.hostConn
+	discConn := p.discoveryConn
+	clients := p.clients
+	p.clients = make(map[string]net.Conn)
+	p.mu.Unlock()
+
+	if ln != nil {
+		ln.Close()
+	}
+	if hostConn != nil {
+		hostConn.Close()
+	}
+	if discConn != nil {
+		discConn.Close()
+	}
+	for _, c := range clients {
+		c.Close()
+	}
 }
