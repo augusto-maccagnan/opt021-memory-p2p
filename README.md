@@ -101,25 +101,31 @@ Também dá para jogar pelo terminal com os comandos `start` (só Host), `flip <
 É preciso ter o [Go](https://go.dev/dl/) 1.27.2 ou mais novo. Rode os comandos na pasta raiz do projeto, um em cada terminal.
 
 ```bash
-# Host
-go run ./cmd/peer -name Ana -port 9000 -web 8080
 
-# Outros jogadores
-go run ./cmd/peer -name Beto -port 9001 -web 8081 -host localhost:9000
-go run ./cmd/peer -name Caio -port 9002 -web 8082 -host localhost:9000
+go run ./cmd/peer
+go run ./cmd/peer -web 8081 (especificar outro servidor local caso seja utilizado na memsa máquina)
 ```
 
-Depois abra no navegador a página de cada um: http://localhost:8080, http://localhost:8081 e http://localhost:8082.
+Depois abra no navegador a página de cada um: http://localhost:8080 (padrão), http://localhost:8081, http://localhost:8082...
+Conforme definido pelo flag `-web`
 
-Para testar a eleição, feche o terminal do Host (ou digite `quit` nele) durante a partida.
+Informe o Nome do jogador no campo.
+
+Busque salas já existentes na rede local.
+Caso tenham disponíveis é possível entrar em uma sala já existente.
+
+Criar sala para jogar.
+
+Iniciar partida.
+
+Para testar a eleição, como Host, clique em `Sair da sala`, feche o terminal, ou digite `quit` nele durante a partida.
 
 ### Em máquinas diferentes
 
-Cada jogador informa o IP da própria máquina em `-ip`, e o firewall precisa liberar a porta TCP:
+Não é necessário informar a porta para web, pois estão rodando em locais diferentes. O firewall precisa liberar a porta TCP:
 
 ```bash
-go run ./cmd/peer -name Ana -ip 192.168.0.10
-go run ./cmd/peer -name Beto -ip 192.168.0.11 -host 192.168.0.10:9000
+go run ./cmd/peer
 ```
 
 | Parâmetro | Padrão | Descrição |
@@ -132,6 +138,6 @@ go run ./cmd/peer -name Beto -ip 192.168.0.11 -host 192.168.0.10:9000
 
 ## Limitações
 
-- A eleição considera que o Host realmente caiu. Se só a rede de um jogador falhar, ele pode se separar do grupo.
+- A eleição considera que o Host realmente caiu. Se só a rede de um jogador falhar, ele pode se separar do grupo e precisará entrar na sala novamente.
 - Se a máquina do Host perder a rede sem fechar a conexão, a queda pode demorar para ser percebida.
 - Quem sai da partida perde os pontos e não volta para o mesmo lugar.
